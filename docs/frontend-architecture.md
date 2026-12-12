@@ -57,9 +57,9 @@ Organize the application around its main business modules instead of putting all
 
 The architecture consists of:
 
-1. `app`: Application initialization, routing, and layouts.
-2. `features`: Business modules and their functionality.
-3. `components`: Shared reusable UI components.
+1. `app`: Routing, layouts, and page modules under `app/pages`.
+2. `app/pages`: Business modules and their functionality.
+3. `common/components`: Shared reusable UI components.
 4. `services`: Shared infrastructure such as API configuration.
 5. `stores`: Global application state.
 6. `types`: Common TypeScript types.
@@ -81,147 +81,25 @@ The architecture consists of:
 ```text
 src/
 │
+├── App.vue
+├── main.ts
 ├── app/
-│   ├── App.vue
-│   ├── main.ts
-│   │
+│   ├── layouts/
 │   ├── router/
-│   │   ├── index.ts
-│   │   └── guards.ts
-│   │
-│   └── layouts/
-│       ├── AppLayout.vue
-│       ├── AuthLayout.vue
-│       └── components/
-│           ├── AppSidebar.vue
-│           ├── AppHeader.vue
-│           └── AppNavigation.vue
-│
-├── assets/
-│   ├── images/
-│   └── styles/
-│       ├── main.css
-│       └── tokens.css
-│
-├── components/
-│   ├── ui/
-│   │   ├── AppButton.vue
-│   │   ├── AppInput.vue
-│   │   ├── AppModal.vue
-│   │   ├── AppSelect.vue
-│   │   ├── AppBadge.vue
-│   │   ├── AppDropdown.vue
-│   │   ├── AppTable.vue
-│   │   ├── AppPagination.vue
-│   │   ├── AppSkeleton.vue
-│   │   ├── AppEmptyState.vue
-│   │   └── AppErrorState.vue
-│   │
-│   └── shared/
-│       ├── MetricCard.vue
-│       ├── StatusBadge.vue
-│       ├── Timeline.vue
-│       └── ConfirmDialog.vue
-│
-├── features/
-│   │
-│   ├── auth/
-│   │   ├── components/
-│   │   ├── views/
-│   │   │   └── LoginView.vue
-│   │   ├── auth.service.ts
-│   │   └── auth.types.ts
-│   │
-│   ├── dashboard/
-│   │   ├── components/
-│   │   │   ├── DashboardMetrics.vue
-│   │   │   ├── RecentActivity.vue
-│   │   │   ├── AgentStatusOverview.vue
-│   │   │   └── PendingApprovalsWidget.vue
-│   │   └── DashboardView.vue
-│   │
-│   ├── orders/
-│   │   ├── components/
-│   │   │   ├── OrdersTable.vue
-│   │   │   ├── OrderFilters.vue
-│   │   │   ├── OrderStatusBadge.vue
-│   │   │   └── OrderDetailsPanel.vue
-│   │   ├── views/
-│   │   │   ├── OrdersView.vue
-│   │   │   └── OrderDetailsView.vue
-│   │   ├── orders.service.ts
-│   │   └── order.types.ts
-│   │
-│   ├── inventory/
-│   │   ├── components/
-│   │   │   ├── InventoryTable.vue
-│   │   │   ├── WarehouseCard.vue
-│   │   │   └── StockLevelIndicator.vue
-│   │   ├── views/
-│   │   │   ├── InventoryView.vue
-│   │   │   └── WarehousesView.vue
-│   │   ├── inventory.service.ts
-│   │   └── inventory.types.ts
-│   │
-│   ├── agents/
-│   │   ├── components/
-│   │   │   ├── AgentCard.vue
-│   │   │   ├── AgentStatusIndicator.vue
-│   │   │   ├── AgentCapabilities.vue
-│   │   │   └── AgentExecutionHistory.vue
-│   │   ├── views/
-│   │   │   ├── AgentsView.vue
-│   │   │   └── AgentDetailsView.vue
-│   │   ├── agents.service.ts
-│   │   └── agent.types.ts
-│   │
-│   ├── workflows/
-│   │   ├── components/
-│   │   │   ├── WorkflowCard.vue
-│   │   │   ├── WorkflowTimeline.vue
-│   │   │   ├── WorkflowStep.vue
-│   │   │   ├── WorkflowExecutionPanel.vue
-│   │   │   └── WorkflowResultSummary.vue
-│   │   ├── views/
-│   │   │   ├── WorkflowsView.vue
-│   │   │   └── WorkflowDetailsView.vue
-│   │   ├── workflows.service.ts
-│   │   └── workflow.types.ts
-│   │
-│   ├── approvals/
-│   │   ├── components/
-│   │   │   ├── ApprovalCard.vue
-│   │   │   ├── ApprovalDetails.vue
-│   │   │   └── ApprovalActions.vue
-│   │   ├── views/
-│   │   │   └── ApprovalsView.vue
-│   │   ├── approvals.service.ts
-│   │   └── approval.types.ts
-│   │
-│   └── activity/
-│       ├── components/
-│       │   ├── ActivityFeed.vue
-│       │   └── ActivityFilters.vue
-│       ├── views/
-│       │   └── ActivityView.vue
-│       ├── activity.service.ts
-│       └── activity.types.ts
-│
-├── services/
-│   └── api.ts
-│
-├── stores/
-│   ├── auth.store.ts
-│   └── app.store.ts
-│
-├── types/
-│   ├── api.types.ts
-│   └── common.types.ts
-│
-└── utils/
-    ├── date.ts
-    ├── currency.ts
-    └── formatters.ts
+│   └── pages/
+│       ├── auth/
+│       ├── dashboard/
+│       ├── orders/
+│       │   ├── views/OrderList.vue, OrderView.vue
+│       │   ├── orders.service.ts
+│       │   └── orders.types.ts
+│       └── workflows/
+│           ├── components/
+│           ├── views/WorkflowView.vue, AiConfigurationView.vue
+│           └── workflows.service.ts
+├── assets/styles/
+├── common/components/
+└── services/
 ```
 
 Create folders and files only when they are needed. This is the target organization, not a requirement to generate empty directories for every feature.
@@ -234,7 +112,7 @@ Use four simple component categories.
 
 ### 5.1 Page Components
 
-Location: `features/{feature}/views/`
+Location: `app/pages/{feature}/views/`
 
 These represent application pages and route-level screens.
 
@@ -246,11 +124,11 @@ Responsibilities:
 - Manage page-level loading and error states.
 - Handle page-level interactions.
 
-Example: `OrdersView.vue`
+Example: `OrderList.vue`
 
 ### 5.2 Feature Components
 
-Location: `features/{feature}/components/`
+Location: `app/pages/{feature}/components/`
 
 These are components that belong to a specific business module.
 
@@ -273,7 +151,7 @@ Avoid putting large amounts of unrelated logic inside these components.
 
 ### 5.3 Shared UI Components
 
-Location: `components/ui/`
+Location: `common/components/`
 
 These are generic building blocks used throughout the application.
 
@@ -294,7 +172,7 @@ They should not know anything about orders, inventory, agents, or workflows.
 
 ### 5.4 Shared Components
 
-Location: `components/shared/`
+Location: `common/components/`
 
 These are reusable presentation components that are more specialized than basic UI elements.
 
@@ -544,6 +422,9 @@ Use PascalCase:
 - `WorkflowCard.vue`
 - `AgentDetailsPanel.vue`
 - `ApprovalActions.vue`
+
+Name listing pages `<Feature>List.vue` and detail pages `<Feature>View.vue`,
+for example `OrderList.vue` and `OrderView.vue`.
 
 ### Services
 

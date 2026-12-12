@@ -5,7 +5,8 @@ Read [frontend-architecture.md](frontend-architecture.md) before making frontend
 ## Required practices
 
 - Use Vue 3 Composition API with `<script setup lang="ts">` and strict TypeScript.
-- Keep code in the feature-based structure described in the architecture document; create folders only when needed.
+- Keep page modules under `src/app/pages/` and reusable UI components under `src/common/components/`; create folders only when needed.
+- Name list pages `<Feature>List.vue` and detail pages `<Feature>View.vue`.
 - Keep components focused. Use local Vue state by default and Pinia only for genuinely shared state.
 - Keep HTTP requests in feature services using the shared Axios client in `src/services/api.ts`; never call APIs directly from components.
 - Define and use API types. Align endpoint paths, response shapes, and authentication behavior with the actual backend contract; do not invent or simulate them.

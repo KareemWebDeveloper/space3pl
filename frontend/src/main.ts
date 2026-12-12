@@ -1,7 +1,11 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
-import { router } from '@/app/router'
+import { configureAuthGuard, router } from '@/app/router'
+import { configureApiAuth } from '@/services/api'
 import '@/assets/styles/main.css'
 import App from './App.vue'
 
-createApp(App).use(createPinia()).use(router).mount('#app')
+const pinia = createPinia()
+configureAuthGuard(pinia)
+configureApiAuth(pinia, router)
+createApp(App).use(pinia).use(router).mount('#app')
