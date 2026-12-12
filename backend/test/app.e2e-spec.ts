@@ -1,5 +1,10 @@
 import 'reflect-metadata';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { INestApplication } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
@@ -8,16 +13,27 @@ import { PrismaService } from '../src/database/prisma.service';
 
 describe('Application foundation', () => {
   let app: INestApplication;
+  let directory: string;
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    directory = mkdtempSync(join(tmpdir(), 'space3pl-app-test-'));
+    const url = `file:${join(directory, 'test.db')}`;
+    const cli = join(process.cwd(), 'node_modules', 'prisma', 'build', 'index.js');
+    execFileSync(process.execPath, [cli, 'migrate', 'deploy'], {
+      env: { ...process.env, NODE_ENV: 'test', DATABASE_URL: url }, stdio: 'pipe',
+    });
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(PrismaService)
+      .useFactory({ factory: () => new PrismaService(new ConfigService({ DATABASE_URL: url })) })
+      .compile();
     app = moduleRef.createNestApplication();
     configureApplication(app);
     await app.init();
-  });
+  }, 60000);
 
   afterAll(async () => {
-    if (app) await app.close();
+    if (app)     if (app) await app.close();
+    if (directory) rmSync(directory, { recursive: true, force: true });
   });
 
   it('serves the versioned health endpoint', async () => {

@@ -10,7 +10,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { configureApplication } from '../src/app';
-import { UserRole } from '../src/common/statuses';
+import { ApprovalStatus, UserRole, WorkflowStatus } from '../src/common/statuses';
 import { PrismaService } from '../src/database/prisma.service';
 
 describe('Authenticated business APIs', () => {
@@ -88,13 +88,169 @@ describe('Authenticated business APIs', () => {
   it('returns order items, calculated stock, and an empty page', async () => {
     const order = await request(app.getHttpServer())
       .get('/api/v1/orders/order-1042').auth(token, { type: 'bearer' }).expect(200);
-    expect(order.body.items).toEqual([expect.objectContaining({ productId: 'product-headphones', quantity: 2 })]);
+    expect(order.body).toMatchObject({
+      customer: { id: 'customer-ada', name: 'Ada Example' },
+      primaryWarehouse: { id: 'warehouse-central', name: 'Central Warehouse' },
+      workflows: [],
+    });
+    expect(order.body.customer).not.toHaveProperty('email');
+    expect(order.body.items).toEqual([expect.objectContaining({
+      productId: 'product-headphones',
+      quantity: 2,
+      product: { id: 'product-headphones', name: 'Wireless Headphones', sku: 'HEADPHONES-001' },
+      inventory: { quantityOnHand: 1, reservedQuantity: 0, availableQuantity: 1 },
+    })]);
     const stock = await request(app.getHttpServer())
       .get('/api/v1/inventory/inventory-east-headphones').auth(token, { type: 'bearer' }).expect(200);
     expect(stock.body).toMatchObject({ quantityOnHand: 5, reservedQuantity: 1, availableQuantity: 4 });
     const empty = await request(app.getHttpServer())
       .get('/api/v1/orders?page=20&limit=2').auth(token, { type: 'bearer' }).expect(200);
     expect(empty.body).toEqual({ data: [], page: 20, limit: 2, total: 10 });
+    const list = await request(app.getHttpServer())
+      .get('/api/v1/orders?limit=1').auth(token, { type: 'bearer' }).expect(200);
+    expect(list.body.data[0]).not.toHaveProperty('customer');
+  });
+
+  it('returns dashboard collections with actionable stock and delivery risks', async () => {
+    const workflow = await prisma.workflow.create({
+      data: {
+        id: 'dashboard-workflow',
+        name: 'Dashboard approval',
+        type: 'ORDER_FULFILLMENT',
+        status: WorkflowStatus.WAITING_FOR_APPROVAL,
+        executionMode: 'AI',
+        orderId: 'order-1042',
+      },
+    });
+    await prisma.approval.create({
+      data: {
+        id: 'dashboard-approval',
+        workflowId: workflow.id,
+        status: ApprovalStatus.PENDING,
+        title: 'Review fulfillment proposal',
+        description: 'Review proposed stock actions.',
+        proposedActions: [],
+        proposalHash: 'dashboard-proposal-hash',
+      },
+    });
+    const overdueOrder = await prisma.order.findUniqueOrThrow({ where: { id: 'order-1044' } });
+    const unverifiedOrder = await prisma.order.findUniqueOrThrow({ where: { id: 'order-1051' } });
+    await prisma.order.update({
+      where: { id: overdueOrder.id },
+      data: { promisedDeliveryAt: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+    });
+    await prisma.order.update({
+      where: { id: unverifiedOrder.id },
+      data: { primaryWarehouseId: 'warehouse-east' },
+    });
+
+    try {
+      await request(app.getHttpServer()).get('/api/v1/dashboard').expect(401);
+      const response = await request(app.getHttpServer())
+        .get('/api/v1/dashboard')
+        .auth(token, { type: 'bearer' })
+        .expect(200);
+      expect(response.body.pendingApprovals).toEqual(expect.arrayContaining([
+        expect.objectContaining({ id: 'dashboard-approval', orderId: 'order-1042' }),
+      ]));
+      expect(response.body.activeWorkflows).toEqual(expect.arrayContaining([
+        expect.objectContaining({ id: workflow.id, orderId: 'order-1042', status: WorkflowStatus.WAITING_FOR_APPROVAL }),
+      ]));
+      expect(response.body.recentOrders).toEqual(expect.arrayContaining([
+        expect.objectContaining({ id: 'order-1042', itemCount: 1 }),
+      ]));
+      expect(response.body.atRiskOrders).toEqual(expect.arrayContaining([
+        expect.objectContaining({
+          id: 'order-1042',
+          risks: expect.arrayContaining([
+            expect.objectContaining({
+              type: 'STOCK_SHORTAGE',
+              productId: 'product-headphones',
+              requestedQuantity: 2,
+              availableQuantity: 1,
+            }),
+          ]),
+        }),
+        expect.objectContaining({
+          id: 'order-1044',
+          risks: expect.arrayContaining([expect.objectContaining({ type: 'OVERDUE_DELIVERY' })]),
+        }),
+        expect.objectContaining({
+          id: 'order-1051',
+          risks: expect.arrayContaining([
+            expect.objectContaining({
+              type: 'INVENTORY_UNVERIFIED',
+              productId: 'product-keyboard',
+              availableQuantity: null,
+            }),
+          ]),
+        }),
+      ]));
+    } finally {
+      await prisma.order.update({
+        where: { id: overdueOrder.id },
+        data: { promisedDeliveryAt: overdueOrder.promisedDeliveryAt },
+      });
+      await prisma.order.update({
+        where: { id: unverifiedOrder.id },
+        data: { primaryWarehouseId: unverifiedOrder.primaryWarehouseId },
+      });
+      await prisma.approval.delete({ where: { id: 'dashboard-approval' } });
+      await prisma.workflow.delete({ where: { id: workflow.id } });
+    }
+  });
+
+  it('aggregates each item and only the workflows belonging to the order', async () => {
+    await prisma.orderItem.create({
+      data: { id: 'extra-item', orderId: 'order-1042', productId: 'product-cable', quantity: 3, unitPriceCents: 1200 },
+    });
+    await prisma.workflow.createMany({
+      data: [
+        { id: 'order-workflow', name: 'Order investigation', type: 'ORDER_RISK', status: 'RUNNING', orderId: 'order-1042' },
+        { id: 'other-workflow', name: 'Other investigation', type: 'ORDER_RISK', status: 'PENDING', orderId: 'order-1043' },
+      ],
+    });
+    try {
+      const response = await request(app.getHttpServer())
+        .get('/api/v1/orders/order-1042').auth(token, { type: 'bearer' }).expect(200);
+      expect(response.body.items).toEqual(expect.arrayContaining([
+        expect.objectContaining({
+          product: { id: 'product-cable', name: 'Charging Cable', sku: 'CABLE-001' },
+          quantity: 3,
+          unitPriceCents: 1200,
+          inventory: { quantityOnHand: 10, reservedQuantity: 0, availableQuantity: 10 },
+        }),
+        expect.objectContaining({
+          product: { id: 'product-headphones', name: 'Wireless Headphones', sku: 'HEADPHONES-001' },
+          inventory: { quantityOnHand: 1, reservedQuantity: 0, availableQuantity: 1 },
+        }),
+      ]));
+      expect(response.body.items).toHaveLength(2);
+      expect(response.body.workflows).toEqual([expect.objectContaining({
+        id: 'order-workflow', name: 'Order investigation', type: 'ORDER_RISK', status: 'RUNNING',
+      })]);
+    } finally {
+      await prisma.workflow.deleteMany({ where: { id: { in: ['order-workflow', 'other-workflow'] } } });
+      await prisma.orderItem.delete({ where: { id: 'extra-item' } });
+    }
+  });
+
+  it('uses the primary warehouse stock and represents missing inventory explicitly', async () => {
+    const reserved = await request(app.getHttpServer())
+      .get('/api/v1/orders/order-1049').auth(token, { type: 'bearer' }).expect(200);
+    expect(reserved.body.items[0].inventory).toEqual({
+      quantityOnHand: 6, reservedQuantity: 1, availableQuantity: 5,
+    });
+
+    await prisma.order.update({ where: { id: 'order-1051' }, data: { primaryWarehouseId: 'warehouse-east' } });
+    try {
+      const missing = await request(app.getHttpServer())
+        .get('/api/v1/orders/order-1051').auth(token, { type: 'bearer' }).expect(200);
+      expect(missing.body.primaryWarehouse.id).toBe('warehouse-east');
+      expect(missing.body.items[0]).toMatchObject({ productId: 'product-keyboard', inventory: null });
+    } finally {
+      await prisma.order.update({ where: { id: 'order-1051' }, data: { primaryWarehouseId: 'warehouse-central' } });
+    }
   });
 
   it.each(['page=0', 'limit=101', 'page=abc', 'extra=1'])('rejects invalid pagination: %s', async (query) => {
@@ -137,5 +293,16 @@ describe('Authenticated business APIs', () => {
     expect(response.body.paths['/api/v1/orders'].get.security).toEqual([{ bearer: [] }]);
     expect(response.body.paths['/api/v1/orders'].get.responses['200'].content['application/json'].schema)
       .toMatchObject({ required: ['data', 'page', 'limit', 'total'] });
+    expect(response.body.paths['/api/v1/orders/{id}'].get.responses['200'].content['application/json'].schema)
+      .toEqual({ $ref: '#/components/schemas/OrderDetailDto' });
+    expect(response.body.paths['/api/v1/dashboard'].get.security).toEqual([{ bearer: [] }]);
+    expect(response.body.paths['/api/v1/dashboard'].get.responses['200'].content['application/json'].schema)
+      .toEqual({ $ref: '#/components/schemas/DashboardDto' });
+    expect(response.body.components.schemas.OrderDetailDto.properties.items.items)
+      .toEqual({ $ref: '#/components/schemas/OrderDetailItemDto' });
+    expect(response.body.components.schemas.OrderDetailDto.properties.workflows.items)
+      .toEqual({ $ref: '#/components/schemas/OrderWorkflowDto' });
+    expect(response.body.components.schemas.OrderDetailItemDto.properties.inventory)
+      .toMatchObject({ nullable: true });
   });
 });

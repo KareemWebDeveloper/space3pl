@@ -2,6 +2,8 @@ import 'dotenv/config';
 import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3';
 import { PrismaClient } from '../src/generated/prisma/client';
 import { AgentStatus, OrderStatus } from '../src/common/statuses';
+import { inventoryAgent } from '../src/agents/inventory/inventory.agent';
+import { logisticsAgent } from '../src/agents/logistics/logistics.agent';
 
 async function main(): Promise<void> {
   if (process.env.NODE_ENV === 'production') {
@@ -17,15 +19,15 @@ async function main(): Promise<void> {
     await prisma.$transaction(async (tx) => {
       for (const agent of [
         {
-          id: 'agent-inventory',
-          name: 'Inventory Agent',
-          role: 'INVENTORY',
+          id: inventoryAgent.id,
+          name: inventoryAgent.name,
+          role: inventoryAgent.role,
           description: 'Investigates shortages and available stock at alternative warehouses.',
         },
         {
-          id: 'agent-logistics',
-          name: 'Logistics Agent',
-          role: 'LOGISTICS',
+          id: logisticsAgent.id,
+          name: logisticsAgent.name,
+          role: logisticsAgent.role,
           description: 'Evaluates transfer routes, shipping costs, and delivery risks.',
         },
       ]) {

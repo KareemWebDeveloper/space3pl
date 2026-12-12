@@ -4,13 +4,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PrismaBetterSqlite3 } from '@prisma/adapter-better-sqlite3';
 import { PrismaClient } from '../src/generated/prisma/client';
-import { ActionStatus, ApprovalStatus, ReservationStatus, WorkflowStatus } from '../src/common/statuses';
+import { verifyPassword } from '../src/auth/password';
+import { ActionStatus, ApprovalStatus, ReservationStatus, UserRole, WorkflowStatus } from '../src/common/statuses';
 
 describe('Database migration and demo data', () => {
   let directory: string;
   let prisma: PrismaClient;
   let env: NodeJS.ProcessEnv;
   const prismaCli = join(process.cwd(), 'node_modules', 'prisma', 'build', 'index.js');
+  const tsxCli = join(process.cwd(), 'node_modules', 'tsx', 'dist', 'cli.mjs');
   const runPrisma = (...args: string[]): void => {
     execFileSync(process.execPath, [prismaCli, ...args], { cwd: process.cwd(), env, stdio: 'pipe' });
   };
@@ -114,6 +116,10 @@ describe('Database migration and demo data', () => {
     const approval = await prisma.approval.create({
       data: { id: 'test-approval', workflowId: first.id, status: ApprovalStatus.PENDING, title: 'Transfer', description: 'Proposed transfer', proposedActions: [], proposalHash: 'test-hash' },
     });
+    const anotherApproval = { workflowId: first.id, status: ApprovalStatus.PENDING, title: 'Another',
+      description: 'Another proposal', proposedActions: [], proposalHash: 'another-hash' };
+    await expect(prisma.approval.create({ data: anotherApproval })).rejects.toThrow();
+    await prisma.approval.create({ data: { ...anotherApproval, status: ApprovalStatus.REJECTED } });
     await expect(prisma.workflowAction.create({
       data: { workflowId: second.id, approvalId: approval.id, actionKey: 'transfer', type: 'TRANSFER', parameters: {}, status: ActionStatus.PENDING },
     })).rejects.toThrow();
@@ -133,5 +139,39 @@ describe('Database migration and demo data', () => {
       env: { ...env, NODE_ENV: 'production' },
       stdio: 'pipe',
     })).toThrow();
+  }, 60000);
+
+  it('refuses to seed demo users in production or with missing passwords', async () => {
+    const seedEnv = { ...env, SEED_OWNER_PASSWORD: 'first-test-password', SEED_OWNER2_PASSWORD: 'second-test-password' };
+    const run = (overrides: NodeJS.ProcessEnv): void => {
+      execFileSync(process.execPath, [tsxCli, 'prisma/seed-users.ts'], {
+        cwd: process.cwd(), env: { ...seedEnv, ...overrides }, stdio: 'pipe',
+      });
+    };
+    expect(() => run({ NODE_ENV: 'production' })).toThrow();
+    expect(() => run({ SEED_OWNER2_PASSWORD: '' })).toThrow();
+    expect(await prisma.user.count()).toBe(0);
+  }, 60000);
+
+  it('seeds two owners and preserves existing passwords and account state on rerun', async () => {
+    const seedEnv = { ...env, SEED_OWNER_PASSWORD: 'first-test-password', SEED_OWNER2_PASSWORD: 'second-test-password' };
+    const run = (overrides: NodeJS.ProcessEnv = {}): void => {
+      execFileSync(process.execPath, [tsxCli, 'prisma/seed-users.ts'], {
+        cwd: process.cwd(), env: { ...seedEnv, ...overrides }, stdio: 'pipe',
+      });
+    };
+    run();
+    const first = await prisma.user.findUniqueOrThrow({ where: { email: 'owner@space3pl.com' } });
+    const second = await prisma.user.findUniqueOrThrow({ where: { email: 'owner2@space3pl.com' } });
+    expect(first.role).toBe(UserRole.OWNER);
+    expect(second.role).toBe(UserRole.OWNER);
+    expect(await verifyPassword(seedEnv.SEED_OWNER_PASSWORD, first.passwordHash)).toBe(true);
+    expect(await verifyPassword(seedEnv.SEED_OWNER2_PASSWORD, second.passwordHash)).toBe(true);
+    await prisma.user.update({ where: { id: first.id }, data: { active: false } });
+    run({ SEED_OWNER_PASSWORD: 'different-test-password' });
+    const existing = await prisma.user.findUniqueOrThrow({ where: { id: first.id } });
+    expect(existing.active).toBe(false);
+    expect(existing.passwordHash).toBe(first.passwordHash);
+    expect(await prisma.user.count()).toBe(2);
   }, 60000);
 });

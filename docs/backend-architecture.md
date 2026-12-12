@@ -320,15 +320,20 @@ Approval decisions must be validated and recorded before execution resumes.
 Authentication and authorization are required for the initial prototype. Protect agent management, workflow operations, approval decisions, business data, activity history, and event streams when implemented. An authenticated user must have permission for the specific resource and action; human approval does not replace authorization.
 
 The current single-business prototype uses locally provisioned users and bearer
-tokens. Active owners and operators can read all business records; see the
-[backend README](../backend/README.md) for setup and limitations. Tenant
-isolation and permissions for future mutations, workflow operations, and
-approvals require explicit design. Human approval remains separate from
+tokens. Active owners and operators can read business and workflow records;
+owners can create and control fulfillment workflows. See the
+[backend README](../backend/README.md) for their current behavior and
+limitations. Tenant isolation and permissions for future business mutations
+and approvals require explicit design. Human approval remains separate from
 authorization.
 
 ---
 
 # 5. Recommended Folder Structure
+
+This is a target layout, not an inventory of implemented features. Group domain
+controllers, services, and DTOs in `controllers/`, `services/`, and `dto/`
+respectively, while keeping modules and other domain files at the domain root.
 
 ```text
 backend/
@@ -368,7 +373,8 @@ backend/
 │   │
 │   ├── ai/
 │   │   ├── ai.module.ts
-│   │   ├── ai.service.ts
+│   │   ├── services/
+│   │   │   └── ai.service.ts
 │   │   ├── ai.types.ts
 │   │   ├── prompts/
 │   │   │   ├── inventory-agent.prompt.ts
@@ -380,8 +386,10 @@ backend/
 │   │
 │   ├── agents/
 │   │   ├── agents.module.ts
-│   │   ├── agents.controller.ts
-│   │   ├── agents.service.ts
+│   │   ├── controllers/
+│   │   │   └── agents.controller.ts
+│   │   ├── services/
+│   │   │   └── agents.service.ts
 │   │   │
 │   │   ├── base/
 │   │   │   ├── base-agent.ts
@@ -391,19 +399,20 @@ backend/
 │   │   │
 │   │   ├── inventory/
 │   │   │   ├── inventory-agent.ts
-│   │   │   └── inventory-agent.service.ts
+│   │   │   └── services/inventory-agent.service.ts
 │   │   │
 │   │   ├── logistics/
 │   │   │   ├── logistics-agent.ts
-│   │   │   └── logistics-agent.service.ts
+│   │   │   └── services/logistics-agent.service.ts
 │   │   │
 │   │   └── customer-support/
 │   │       ├── customer-support-agent.ts
-│   │       └── customer-support-agent.service.ts
+│   │       └── services/customer-support-agent.service.ts
 │   │
 │   ├── tools/
 │   │   ├── tools.module.ts
-│   │   ├── tool-registry.service.ts
+│   │   ├── services/
+│   │   │   └── tool-registry.service.ts
 │   │   ├── tool.interface.ts
 │   │   │
 │   │   ├── inventory/
@@ -417,12 +426,14 @@ backend/
 │   │
 │   ├── workflows/
 │   │   ├── workflows.module.ts
-│   │   ├── workflows.controller.ts
-│   │   ├── workflows.service.ts
+│   │   ├── controllers/
+│   │   │   └── workflows.controller.ts
+│   │   ├── services/
+│   │   │   ├── workflows.service.ts
+│   │   │   ├── workflow-orchestrator.service.ts
+│   │   │   └── workflow-executor.service.ts
 │   │   │
 │   │   ├── orchestrator/
-│   │   │   ├── workflow-orchestrator.service.ts
-│   │   │   ├── workflow-executor.service.ts
 │   │   │   └── workflow-state-machine.ts
 │   │   │
 │   │   ├── definitions/
@@ -435,40 +446,42 @@ backend/
 │   │
 │   ├── approvals/
 │   │   ├── approvals.module.ts
-│   │   ├── approvals.controller.ts
-│   │   ├── approvals.service.ts
+│   │   ├── controllers/
+│   │   │   └── approvals.controller.ts
+│   │   ├── services/
+│   │   │   └── approvals.service.ts
 │   │   └── dto/
 │   │       └── approval-decision.dto.ts
 │   │
 │   ├── activity/
 │   │   ├── activity.module.ts
-│   │   ├── activity.controller.ts
-│   │   └── activity.service.ts
+│   │   ├── controllers/activity.controller.ts
+│   │   └── services/activity.service.ts
 │   │
 │   ├── business/
 │   │   ├── business.module.ts
 │   │   │
 │   │   ├── orders/
-│   │   │   ├── orders.controller.ts
-│   │   │   └── orders.service.ts
+│   │   │   ├── controllers/orders.controller.ts
+│   │   │   └── services/orders.service.ts
 │   │   │
 │   │   ├── inventory/
-│   │   │   └── inventory.service.ts
+│   │   │   └── services/inventory.service.ts
 │   │   │
 │   │   ├── warehouses/
-│   │   │   └── warehouses.service.ts
+│   │   │   └── services/warehouses.service.ts
 │   │   │
 │   │   └── logistics/
-│   │       └── logistics.service.ts
+│   │       └── services/logistics.service.ts
 │   │
 │   ├── events/
 │   │   ├── events.module.ts
-│   │   ├── workflow-events.service.ts
-│   │   └── workflow-events.controller.ts
+│   │   ├── services/workflow-events.service.ts
+│   │   └── controllers/workflow-events.controller.ts
 │   │
 │   └── health/
 │       ├── health.module.ts
-│       └── health.controller.ts
+│       └── controllers/health.controller.ts
 │
 ├── test/
 │   ├── agents/

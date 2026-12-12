@@ -5,6 +5,7 @@ export enum UserRole {
 
 export enum OrderStatus {
   PENDING = 'PENDING',
+  INVENTORY_RESERVED = 'INVENTORY_RESERVED',
   FULFILLED = 'FULFILLED',
   CANCELLED = 'CANCELLED',
 }
@@ -20,6 +21,8 @@ export enum WorkflowStatus {
   PENDING = 'PENDING',
   RUNNING = 'RUNNING',
   AWAITING_APPROVAL = 'AWAITING_APPROVAL',
+  WAITING_FOR_APPROVAL = 'WAITING_FOR_APPROVAL',
+  PAUSED = 'PAUSED',
   COMPLETED = 'COMPLETED',
   FAILED = 'FAILED',
   CANCELLED = 'CANCELLED',
@@ -30,6 +33,7 @@ export enum StepStatus {
   RUNNING = 'RUNNING',
   COMPLETED = 'COMPLETED',
   FAILED = 'FAILED',
+  CANCELLED = 'CANCELLED',
 }
 
 export enum TaskPriority {
@@ -49,6 +53,8 @@ export enum ApprovalStatus {
   PENDING = 'PENDING',
   APPROVED = 'APPROVED',
   REJECTED = 'REJECTED',
+  STALE = 'STALE',
+  CANCELLED = 'CANCELLED',
 }
 
 export enum ActionStatus {

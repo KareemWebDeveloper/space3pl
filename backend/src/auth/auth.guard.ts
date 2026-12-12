@@ -5,7 +5,9 @@ import { UserRole } from '../common/statuses';
 import { PrismaService } from '../database/prisma.service';
 
 const PUBLIC_KEY = 'space3pl.public';
+const ROLES_KEY = 'space3pl.roles';
 export const Public = () => SetMetadata(PUBLIC_KEY, true);
+export const Roles = (...roles: UserRole[]) => SetMetadata(ROLES_KEY, roles);
 
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -48,6 +50,8 @@ export class AuthGuard implements CanActivate {
     if (user.role !== UserRole.OWNER && user.role !== UserRole.OPERATOR) {
       throw new ForbiddenException();
     }
+    const roles = this.reflector.getAllAndOverride<UserRole[]>(ROLES_KEY, [context.getHandler(), context.getClass()]);
+    if (roles && !roles.includes(user.role)) throw new ForbiddenException();
     request.user = { id: user.id, role: user.role };
     return true;
   }

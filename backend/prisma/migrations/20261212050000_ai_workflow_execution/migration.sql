@@ -1,0 +1,2 @@
+ALTER TABLE "workflows" ADD COLUMN "executionMode" TEXT NOT NULL DEFAULT 'DETERMINISTIC';
+ALTER TABLE "tool_executions" ADD COLUMN "result" JSONB;

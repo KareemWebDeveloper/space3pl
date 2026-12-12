@@ -1,17 +1,16 @@
 import { Module } from '@nestjs/common';
-import { DatabaseModule } from '../database/database.module';
-import {
-  CustomersController, InventoryController, OrdersController, ProductsController,
-  ShippingOptionsController, TransferRoutesController, WarehousesController,
-} from './business.controller';
-import { BusinessService } from './business.service';
+import { CustomersModule } from './customers/customers.module';
+import { InventoryModule } from './inventory/inventory.module';
+import { OrdersModule } from './orders/orders.module';
+import { ProductsModule } from './products/products.module';
+import { ShippingOptionsModule } from './shipping-options/shipping-options.module';
+import { TransferRoutesModule } from './transfer-routes/transfer-routes.module';
+import { WarehousesModule } from './warehouses/warehouses.module';
 
 @Module({
-  imports: [DatabaseModule],
-  controllers: [
-    OrdersController, InventoryController, WarehousesController, ProductsController,
-    TransferRoutesController, ShippingOptionsController, CustomersController,
+  imports: [
+    OrdersModule, InventoryModule, WarehousesModule, ProductsModule,
+    TransferRoutesModule, ShippingOptionsModule, CustomersModule,
   ],
-  providers: [BusinessService],
 })
 export class BusinessModule {}

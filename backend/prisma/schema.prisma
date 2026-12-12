@@ -16,8 +16,27 @@ model User {
   active       Boolean  @default(true)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+  grantedAiConsents AiProviderConsent[] @relation("ConsentGrantedBy")
+  revokedAiConsents AiProviderConsent[] @relation("ConsentRevokedBy")
+  instructionChanges AgentInstructionRevision[]
 
   @@map("users")
+}
+
+model AiProviderConsent {
+  id            String    @id @default(uuid())
+  provider      String
+  policyVersion Int
+  grantedById   String
+  grantedAt     DateTime  @default(now())
+  revokedById   String?
+  revokedAt     DateTime?
+  grantedBy     User      @relation("ConsentGrantedBy", fields: [grantedById], references: [id], onDelete: Restrict)
+  revokedBy     User?     @relation("ConsentRevokedBy", fields: [revokedById], references: [id], onDelete: Restrict)
+
+  @@index([grantedById])
+  @@index([revokedById])
+  @@map("ai_provider_consents")
 }
 
 model Customer {
@@ -145,13 +164,32 @@ model Agent {
   description   String
   status        String
   configuration Json?
+  instruction   String?
+  instructionVersion Int @default(0)
   createdAt     DateTime        @default(now())
   updatedAt     DateTime        @updatedAt
   steps         WorkflowStep[]
   tasks         AgentTask[]
   events        ActivityEvent[]
+  attempts      AgentExecutionAttempt[]
+  instructionChanges AgentInstructionRevision[]
 
   @@map("agents")
+}
+
+model AgentInstructionRevision {
+  id          String   @id @default(uuid())
+  agentId     String
+  version     Int
+  instruction String
+  changedById String
+  createdAt   DateTime @default(now())
+  agent       Agent    @relation(fields: [agentId], references: [id], onDelete: Restrict)
+  changedBy   User     @relation(fields: [changedById], references: [id], onDelete: Restrict)
+
+  @@unique([agentId, version])
+  @@index([changedById])
+  @@map("agent_instruction_revisions")
 }
 
 model Workflow {
@@ -159,9 +197,11 @@ model Workflow {
   name        String
   type        String
   status      String
+  executionMode String         @default("DETERMINISTIC")
   currentStep String?
   orderId     String
   context     Json?
+  agentInstructions Json?
   startedAt   DateTime?
   completedAt DateTime?
   createdAt   DateTime         @default(now())
@@ -193,10 +233,48 @@ model WorkflowStep {
   updatedAt   DateTime  @updatedAt
   workflow    Workflow  @relation(fields: [workflowId], references: [id], onDelete: Restrict)
   agent       Agent?    @relation(fields: [agentId], references: [id], onDelete: Restrict)
+  attempts    AgentExecutionAttempt[]
 
   @@unique([workflowId, stepKey])
   @@index([agentId])
   @@map("workflow_steps")
+}
+
+model AgentExecutionAttempt {
+  id            String          @id @default(uuid())
+  stepId        String
+  agentId       String
+  attemptNumber Int
+  status        String
+  definitionHash String?
+  inputTokens   Int?
+  outputTokens  Int?
+  errorCode     String?
+  startedAt     DateTime        @default(now())
+  completedAt   DateTime?
+  step          WorkflowStep    @relation(fields: [stepId], references: [id], onDelete: Restrict)
+  agent         Agent           @relation(fields: [agentId], references: [id], onDelete: Restrict)
+  toolCalls     ToolExecution[]
+
+  @@unique([stepId, attemptNumber])
+  @@index([agentId])
+  @@map("agent_execution_attempts")
+}
+
+model ToolExecution {
+  id          String                @id @default(uuid())
+  attemptId   String
+  callId      String
+  name        String
+  status      String
+  errorCode   String?
+  result      Json?
+  startedAt   DateTime              @default(now())
+  completedAt DateTime?
+  attempt     AgentExecutionAttempt @relation(fields: [attemptId], references: [id], onDelete: Restrict)
+
+  @@unique([attemptId, callId])
+  @@map("tool_executions")
 }
 
 model AgentTask {

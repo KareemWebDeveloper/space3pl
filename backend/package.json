@@ -15,6 +15,7 @@
     "prisma:validate": "prisma validate",
     "prisma:migrate": "prisma migrate deploy",
     "prisma:seed": "prisma db seed",
+    "prisma:seed:users": "tsx prisma/seed-users.ts",
     "user:create": "tsx prisma/create-user.ts"
   },
   "dependencies": {

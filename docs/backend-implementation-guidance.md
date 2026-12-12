@@ -43,13 +43,25 @@ src/
   approvals/              # approval lifecycle and decisions
   activity/               # persisted activity and history
   events/                 # SSE transport, if implemented
-  business/               # deterministic orders, inventory, logistics, notifications
+  business/               # resource modules: orders, inventory, warehouses, products,
+                          # customers, transfer routes, and shipping options
   health/
 test/                     # cross-module integration and end-to-end tests
 .env.example, package.json, tsconfig.json, README.md
 ```
 
-Keep controllers thin: validate transport input and delegate to application services. The orchestrator owns workflow lifecycle; agents provide analysis through typed contracts and cannot directly change workflow state. Tools adapt approved capabilities to deterministic business services; business services own business invariants and persistence. Keep Prisma and OpenAI details behind their respective services rather than spreading vendor calls throughout the domains. Avoid circular NestJS module dependencies and unnecessary generic base classes.
+Keep each domain's controllers in `controllers/`, services in `services/`, and
+DTOs in `dto/`; leave modules and other domain-specific files at the domain
+root. Shared infrastructure such as the database can retain its own layout.
+Each business resource has its own NestJS module, controller, service, and DTOs;
+common pagination DTOs and decorators are shared. Keep controllers thin:
+validate transport input and delegate to application services. The orchestrator
+owns workflow lifecycle; agents provide analysis through typed contracts and
+cannot directly change workflow state. Tools adapt approved capabilities to
+deterministic business services; business services own business invariants and
+persistence. Keep Prisma and OpenAI details behind their respective services
+rather than spreading vendor calls throughout the domains. Avoid circular
+NestJS module dependencies and unnecessary generic base classes.
 
 ## Workflow, approvals, and reliability
 
@@ -72,7 +84,7 @@ Keep controllers thin: validate transport input and delegate to application serv
 ## Security and API design
 
 - Authentication and authorization are required for the initial prototype, not deferred enhancements. Protect agent management, workflow creation and control, approval decisions, business data and mutations, history, and event streams when implemented; check permissions server-side for each resource and action. Approval is a separate business decision, not a substitute for user authorization.
-- The read-only business API uses locally provisioned users, password hashes, bearer tokens, and a global guard. Owners and operators currently have equal read access in a single-business deployment. Do not invent credentials or expose a public unauthenticated bypass. Extend the permission model before adding sensitive mutations, workflow control, or multi-tenant access.
+- The business and workflow APIs use locally provisioned users, password hashes, bearer tokens, and a global guard. Owners and operators have read access in a single-business deployment; only owners can create and control workflows. Do not invent credentials or expose a public unauthenticated bypass. Extend the permission model before adding sensitive business mutations, approvals, or multi-tenant access.
 - Authenticate and authorize SSE connections as well as REST. Select a credential transport compatible with the intended client; avoid secrets in URLs and logs. Apply least privilege, validate all inputs, use explicit CORS configuration, and keep secrets in environment configuration rather than source control.
 - Version endpoints under `/api/v1`; preserve the blueprint's REST resource conventions and document request/response and error shapes with OpenAPI. Use DTO validation, clear error responses, and appropriate not-found, conflict, authentication, and authorization errors.
 - Never return sensitive credentials, raw secrets, or unnecessary customer data in API responses, logs, agent context, or persisted activity. Log useful workflow, step, and action identifiers without exposing sensitive payloads.
@@ -80,6 +92,10 @@ Keep controllers thin: validate transport input and delegate to application serv
 ## Data, configuration, and testing
 
 - Use Prisma migrations and reproducible seed data for the shortage scenario. SQLite is the local prototype database; keep transactions short and avoid database-specific JSON query assumptions. Prisma CLI configuration is in `prisma.config.ts`; `DATABASE_URL="file:./dev.db"` refers to the project-root database when commands run from the project root.
+- AI and deterministic fulfillment workflows and their in-process recovery limitations are documented in the [backend README](../backend/README.md). Their active-workflow partial unique index and the agent-attempt running index are not represented in Prisma schema; preserve them in future table-rebuild migrations.
+- AI fulfillment workflows default to persisting approval proposals and decisions; an explicit API option retains analysis-only behavior. Explicitly enabled automatic execution, or a separate owner execution request, runs approved simulated transfers and reservations atomically after revalidation and marks the order `INVENTORY_RESERVED`, not shipped. Failed or stale execution remains visible and normal workflow resume cannot bypass approval. Preserve the partial unique pending-approval index in future migrations that rebuild approvals.
+- New fulfillment workflows default to AI; explicit deterministic mode remains available. Provider calls are disabled by default and require owner consent. The orchestrator couples attempt and step changes, propagates cancellation, records bounded tool results, and marks interrupted AI runs failed at startup. This recovery assumes a single application instance. Confirm provider data-sharing and retention requirements before real calls.
+- Version 1 inventory and logistics recommendation schemas and fact-checking validators are used by the internal agent paths. They constrain allocations to recorded stock and order quantities, and a non-null logistics strategy to complete allocations and matching routes, shipping, and currency. A null strategy is rejected if a nonempty order is fully allocated and matching routes and shipping are recorded. Explanations are not fact-checked. These checks do not establish optimality or deadline feasibility, reserve stock, authorize action, or replace revalidation of fresh data.
 - Validate required configuration at startup; document settings in `.env.example` with no real secrets. Configure the OpenAI model rather than hard-coding it. Do not commit the local database, generated secrets, or credentials.
 - Use strict, clear TypeScript, dependency injection, typed interfaces, and runtime validation at trust boundaries. Follow existing project conventions once code exists; avoid `any`, silent catches, broad success-shaped fallbacks, and speculative abstractions.
 - Test state transitions, permissions, tool validation, structured outputs, and deterministic business logic. Cover the full workflow with mocked AI: shortage, handoff, persisted approval, authorized approval, execution, verification, and final history.
